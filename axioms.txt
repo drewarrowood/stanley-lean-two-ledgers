@@ -1,0 +1,4 @@
+'TwoLedgers.no_clean_path_at_placeholder' depends on axioms: [propext, Quot.sound]
+'TwoLedgers.clean_path_exists_at_higher_price' does not depend on any axioms
+'TwoLedgers.allRecalledAtPlaceholder_eq' does not depend on any axioms
+'TwoLedgers.witness_survives' does not depend on any axioms
