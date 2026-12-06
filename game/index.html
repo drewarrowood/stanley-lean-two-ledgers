@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Two Ledgers: Congo 1885–1908 (prototype)</title>
+<style>
+:root{--paper:#efe6d2;--paper2:#e4d8bd;--ink:#2b241b;--mute:#6b5d48;--red:#7a2e22;--green:#3d5a45;--line:#b9a882;}
+*{box-sizing:border-box}
+body{margin:0;background:#d9cdb2;color:var(--ink);font:14px/1.45 Georgia,"Times New Roman",serif}
+header{display:flex;align-items:baseline;gap:18px;padding:10px 18px;background:var(--ink);color:var(--paper)}
+header h1{font-size:18px;margin:0;font-weight:normal;letter-spacing:.04em}
+header .yr{font-size:26px;font-variant-numeric:tabular-nums}
+header .era{color:#cbb98f}
+main{display:grid;grid-template-columns:300px 1fr 1fr;gap:12px;padding:12px}
+.panel{background:var(--paper);border:1px solid var(--line);padding:10px 12px;box-shadow:0 1px 0 #0002}
+.panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.12em;margin:0 0 8px;color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:4px}
+label.sl{display:block;margin:6px 0 2px}
+label.sl span{float:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+input[type=range]{width:100%;accent-color:#5b4a33}
+.ph{background:#f6e3a8;border:1px dashed #8a6d1d;padding:6px;margin-top:8px;font-size:12px}
+.note{font-size:12px;color:var(--mute)}
+button{font:inherit;background:var(--ink);color:var(--paper);border:0;padding:6px 10px;margin:3px 3px 3px 0;cursor:pointer}
+button.alt{background:#6b5d48}button.warn{background:var(--red)}
+button:disabled{opacity:.4;cursor:default}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:2px 4px;border-bottom:1px dotted var(--line);text-align:right;vertical-align:top}
+td:first-child,th:first-child{text-align:left}
+th{font-weight:normal;color:var(--mute);font-size:12px}
+.ledgers{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ledger h3{margin:0 0 4px;font-size:15px;font-weight:normal}
+.ledger.profit h3{color:var(--green)}.ledger.human h3{color:var(--red)}
+.pol{border:1px solid var(--line);padding:6px 8px;margin-bottom:6px;background:var(--paper2)}
+.pol b{font-weight:normal;font-size:15px}
+.bar{height:5px;background:#cdbf9f;margin:2px 0 3px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#5b4a33}
+.bar.t i{background:var(--green)}.bar.g i{background:var(--red)}
+.tag{display:inline-block;font-size:11px;padding:0 5px;border:1px solid var(--mute);margin-left:4px;color:var(--mute)}
+.tag.c{border-color:var(--red);color:var(--red)}
+#log{max-height:260px;overflow:auto;font-size:13px}
+#log p{margin:0 0 6px;border-left:3px solid var(--line);padding-left:6px}
+#log p.ev{border-color:var(--red)}
+#log p.neg{border-color:var(--green)}
+.wide{grid-column:2 / span 2}
+select{font:inherit;background:var(--paper2);border:1px solid var(--line)}
+#overlay{position:fixed;inset:0;background:#1d1812ee;display:none;align-items:center;justify-content:center;z-index:10}
+#overlay .box{background:var(--paper);max-width:920px;width:94vw;max-height:92vh;overflow:auto;padding:18px 22px}
+#overlay h2{margin-top:0;font-weight:normal}
+#cut{position:fixed;inset:0;background:#120f0b;display:none;z-index:20;cursor:pointer}
+#cut canvas{width:100%;height:100%;display:block}
+.small{font-size:12px}
+.tl{font-variant-numeric:tabular-nums}
+.ok{color:var(--green)}.bad{color:var(--red)}
+.grid td{text-align:center;border:1px solid var(--line)}
+@media (max-width:1100px){main{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TWO LEDGERS · Congo</h1>
+  <span class="yr" id="yr">1885</span>
+  <span class="era" id="era"></span>
+  <span style="flex:1"></span>
+  <span class="small" id="agent"></span>
+</header>
+<main>
+  <section class="panel" id="policy">
+    <h2>Policy for the year</h2>
+    <div id="sliders"></div>
+    <div class="ph"><b>PLACEHOLDER: verify against Casement 1904 and the 1905 Commission report.</b><br>
+      <label class="sl">Rubber price index (Antwerp, 1.0 = reference) <span id="v_price"></span></label>
+      <input type="range" id="price" min="0.5" max="3" step="0.05" value="1">
+      <span class="note">A design value, not a period figure. The sweep runs across it. Price and target scaling lock after the first year; change them before you start, or for the next game.</span>
+    </div>
+    <label class="sl">Target scaling (Brussels' expectations) <span id="v_tscale"></span></label>
+    <input type="range" id="tscale" min="0.5" max="1.5" step="0.05" value="1">
+    <div style="margin-top:10px">
+      <button id="endYear">End year ▸</button>
+      <button class="alt" id="sweepBtn">Run sweep</button><br>
+      <button class="alt" id="argue10">Argue quota −10%</button>
+      <button class="alt" id="argue20">Argue −20%</button><br>
+      <button class="warn" id="resign">Resign and write a report</button>
+    </div>
+    <p class="note">Every slider writes to both ledgers. Turn = one year. Model figures are design values for play, not historical findings.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Polities: negotiation</h2>
+    <div id="polities"></div>
+    <div id="negotiate" style="margin-top:8px">
+      <select id="nPol"></select>
+      <select id="nAsk">
+        <option value="station">Ask: station site and passage</option>
+        <option value="labour">Ask: labour and porters</option>
+        <option value="rubber">Ask: rubber deliveries</option>
+        <option value="arms">Offer: guns and a share of collection</option>
+      </select>
+      <label class="sl">Gift (cloth, brass rods, salt) <span id="v_gift"></span></label>
+      <input type="range" id="gift" min="0" max="1" step="0.05" value="0.3">
+      <label class="sl">Terms read out honestly (disclosure) <span id="v_disc"></span></label>
+      <input type="range" id="disc" min="0" max="1" step="0.05" value="0.5">
+      <button id="propose">Propose</button> <button class="alt" id="takeCounter" disabled>Accept counter-offer</button>
+      <div id="nResult" class="small"></div>
+      <p class="note">One meeting per year. Responses: accept, counter, refuse, or collaborate. Rival buyers nearby harden counter-offers.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>The two ledgers (in your name)</h2>
+    <div class="ledgers">
+      <div class="ledger profit"><h3>Profit ledger</h3><div id="lp"></div></div>
+      <div class="ledger human"><h3>Human ledger</h3><div id="lh"></div></div>
+    </div>
+    <p class="note">Deaths are model estimates shown as low–high ranges (central figure in brackets). Medical spending reduces only disease deaths. Deaths caused by a collaborator's raids under your guns are charged to you in full.</p>
+  </section>
+
+  <section class="panel wide" style="grid-column:1 / span 3">
+    <h2>Record of the years</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<div id="overlay"><div class="box" id="obox"></div></div>
+<div id="cut"><canvas id="cv"></canvas></div>
+
+<script>
+"use strict";
+// ======================= MODEL (pure, deterministic) =======================
+const START=1885, END=1908;
+const SL=[
+ ["quota","Quota per adult (rubber/ivory)",0.35],
+ ["pay","Pay / barter per kilo",0.30],
+ ["force","Force & hostage-taking",0.20],
+ ["levy","Porterage & labour levy",0.40],
+ ["medical","Medical spending",0.20],
+ ["open","Openness to press & missionaries",0.30]];
+
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+
+// Rival buyers / outside options per polity: strength by year (design values, not sourced figures).
+const RIVALS={
+ lower:y=>[["Dutch & Portuguese trading houses",y<1892?0.55:0.2],["French posts across the river",0.25],["Missions",y<1890?0.1:0.2]],
+ bangala:y=>[["Dutch trading house (upper river)",y<1892?0.4:0.12],["Swahili-Arab network",y<1893?0.3:0],["French posts on the Ubangi",0.2]],
+ kuba:y=>[["Swahili-Arab & Chokwe traders",y<1893?0.2:0.05],["Presbyterian mission",y<1892?0:0.3]],
+ arab:y=>[["Zanzibar coast ivory market",0.7],["Missions",0.05]],
+ zande:y=>[["Traders from the Sudan side",y<1899?0.35:0.25],["Missions",0.05]]
+};
+function rivalPull(p,y){return clamp(RIVALS[p.id](y).reduce((a,r)=>a+r[1],0)*0.8);}
+
+function newPolities(){return[
+ {id:"lower",name:"Lower river chiefs (Vivi to Stanley Pool)",pop:150000,trust:0.45,griev:0.2,str:0.3,stand:0.6,vine:0.7,river:1.0,from:1885,to:1908,underst:0.3,
+  note:"Want rents, tolls, standing with their own people. Dispute treaty terms that were never explained."},
+ {id:"bangala",name:"Bangala and middle-river traders",pop:250000,trust:0.4,griev:0.15,str:0.5,stand:0.6,vine:1.0,river:1.0,from:1885,to:1908,underst:0.4,
+  note:"Keep the river trade and the middleman's role. Bargain hard; will sell elsewhere if undercut."},
+ {id:"kuba",name:"Kuba kingdom (Kasai–Sankuru)",pop:200000,trust:0.35,griev:0.1,str:0.5,stand:0.8,vine:1.0,river:0.6,from:1885,to:1908,underst:0.5,
+  note:"Royal authority and trade independence. Refuses a garrison in the capital; slow to forgive coercion."},
+ {id:"arab",name:"Swahili-Arab network (Tippu Tip, Stanley Falls)",pop:200000,trust:0.4,griev:0.1,str:0.7,stand:0.7,vine:1.0,river:0.9,from:1885,to:1894,underst:0.6,
+  note:"Ivory and captives trade; wants recognition, cloth and powder. A partner or a rival depending on ivory and recognition."},
+ {id:"zande",name:"Zande kingdoms (Uele)",pop:300000,trust:0.3,griev:0.1,str:0.7,stand:0.8,vine:1.0,river:0.5,from:1895,to:1908,underst:0.3,
+  note:"Expect to be dealt with as equals. Punitive moves provoke organised resistance."}
+].map(p=>Object.assign(p,{collab:false,dep:0,armed:0,war:0,bonus:0,turned:false,pop0:p.pop}));}
+
+function newState(price=1,tscale=1,seed=1885){return{
+ year:START,price,tscale,seed,rnd:rng(seed),
+ demand:90,                 // Brussels' demand, tonnes (design value)
+ bargain:1, standing:60, misses:0, recalled:false, resigned:false, ended:false, burned:null,
+ exposure:0, pressure:0, flags:{},
+ pol:newPolities(),
+ L:{rev:0,cost:0,profit:0,target:0,bonus:0,chiefShare:0,stateShare:0,tonnes:0,
+    dSS:0,dSP:0,dCo:0,dPo:0,dFa:0,dWar:0,flight:0,reports:0},
+ S:null, // successor ledger
+ hist:[], log:[]
+};}
+
+function active(st,y){return st.pol.filter(p=>y>=p.from&&y<=p.to&&p.pop>0);}
+function profitTarget(st){ // a function of Brussels' demand, at a fixed reference price
+ return st.tscale*st.demand*st.bargain*10*0.4;}
+function ssBump(y){ // sleeping sickness epidemic, c.1896-1906, peak c.1901 (shape is a design value)
+ if(y<1895||y>1907)return 0.0;return Math.exp(-Math.pow((y-1901)/3,2));}
+
+// One year. s = sliders. Returns record of the year. ledgerKey: "L" (player) or "S" (successor).
+function step(st,s,ledgerKey="L"){
+ const y=st.year,R=st.rnd,L=st[ledgerKey];
+ const yr={year:y,rev:0,cost:0,tonnes:0,chiefShare:0,stateShare:0,dSS:0,dSP:0,dCo:0,dPo:0,dFa:0,dWar:0,flight:0,reports:0,events:[]};
+ const transport=Math.min(1,0.55+0.45*s.levy+(y>=1898?0.35:0)); // Matadi–Léopoldville railway opened 1898
+ const portRisk=(y>=1898?0.5:1);
+ const smallpoxYear=R()<0.12+0.2*s.levy;
+ let fixed=100;
+ for(const p of active(st,y)){
+  const rp=rivalPull(p,y);
+  const sus=0.35*Math.max(p.vine,0.03);
+  const over=Math.min(2,Math.max(0,s.quota/sus-1));
+  let force=s.force, extraRaid=0;
+  if(p.collab&&!p.turned){force=Math.max(force,0.6);extraRaid=0.008*p.armed;}
+  let comply=clamp(0.10+0.45*s.pay+0.25*p.trust+0.55*force*(1-0.5*p.trust)-0.40*over*(1-0.7*force)-0.30*rp*(1-s.pay)*(1-force)+p.bonus);
+  if(p.war>0)comply=0;
+  const yieldF=0.4+0.6*p.vine;
+  const tonnes=p.pop/1000*comply*s.quota*transport*3*yieldF;
+  const rev=tonnes*st.price*10;
+  const payCost=rev*0.6*s.pay;
+  let chief=0; if(p.collab&&!p.turned){chief=(rev-payCost)*0.30;}
+  yr.chiefShare+=chief; yr.stateShare+=rev-payCost-chief;
+  yr.rev+=rev; yr.tonnes+=tonnes;
+  yr.cost+=payCost+p.pop/1000*(1.2*force*(p.collab?0.5:1)+0.6*s.levy+2.5*s.medical);
+  // vines
+  p.vine=clamp(p.vine+0.06*(1-p.vine)-0.25*Math.max(0,comply*s.quota-0.30*p.vine),0.03,1);
+  // human side
+  const famine=clamp(0.30*Math.max(0,s.quota-0.35)*comply+0.40*s.levy+0.30*force-0.25*s.pay);
+  const coRate=0.045*force*comply+extraRaid;            // coercion: sentries, hostage-taking, punitive raids
+  const poRate=0.012*s.levy*portRisk;                   // forced porterage
+  const faRate=0.03*famine;
+  const ssRate=0.025*ssBump(y)*p.river*(0.6+0.6*s.levy+0.3*force)*(1-0.7*s.medical); // medical reduces disease only
+  const spRate=smallpoxYear&&R()<0.6?0.01*(0.5+s.levy)*(1-0.8*s.medical):0;
+  let warRate=0;
+  if(p.war>0){warRate=0.02+0.03*p.str;p.war--;}
+  const d={co:p.pop*coRate,po:p.pop*poRate,fa:p.pop*faRate,ss:p.pop*ssRate,sp:p.pop*spRate,war:p.pop*warRate};
+  const fl=p.pop*(0.01+0.06*force+0.03*over+0.02*famine);
+  yr.dCo+=d.co;yr.dPo+=d.po;yr.dFa+=d.fa;yr.dSS+=d.ss;yr.dSP+=d.sp;yr.dWar+=d.war;yr.flight+=fl;
+  const rep=0.001*force*comply*p.pop*(0.2+0.8*s.open);
+  yr.reports+=rep;
+  // births minus baseline mortality net +1%/yr, cut by famine; half of flight returns
+  p.pop=Math.max(0,p.pop+p.pop*0.01*(1-famine)-(d.co+d.po+d.fa+d.ss+d.sp+d.war)-fl*0.5);
+  p.trust=clamp(p.trust+0.05*s.pay+0.04*s.medical+0.02*s.open-0.12*force-0.05*s.levy-0.05*over);
+  p.griev=clamp(p.griev*0.95+0.10*force+0.04*over+0.03*s.levy);
+  p.stand=clamp(p.stand-0.05*force-0.02*s.levy+0.02*s.pay+(p.collab?0.03:0));
+  p.bonus=Math.max(0,p.bonus-0.04);
+  if(p.collab&&!p.turned){p.dep=clamp(p.dep+0.08);p.str=clamp(p.str+0.04);}
+ }
+ // Historical: the Congo Arab war, 1892-94 (the network's severity scales with its strength, raised if you armed it)
+ const arab=st.pol.find(p=>p.id==="arab");
+ if(y===1892&&arab.pop>0){arab.war=3;arab.turned=true;yr.events.push(["war",arab.collab?
+  "1892: war with the Swahili-Arab network. The guns and powder you supplied are now pointed at your posts. (Tippu Tip had been named governor of Stanley Falls in 1887; the war ran 1892–94.)":
+  "1892: war between the Free State and the Swahili-Arab network of the upper river begins (1892–94)."]);}
+ if(y===1894){arab.to=1894;}
+ // Other collaborators can turn
+ for(const p of active(st,y)) if(p.collab&&!p.turned&&p.id!=="arab"){
+  const pr=0.02+0.25*p.str*p.dep*(1-p.trust)*(0.5+p.griev);
+  if(R()<pr){p.turned=true;p.war=2;yr.events.push(["war",`${y}: ${p.name} turn on you. You armed them and came to depend on them; their price for staying has risen past what you will pay.`]);}
+ }
+ yr.cost+=fixed;
+ yr.profit=yr.rev-yr.cost-yr.chiefShare; // chiefs' share never counted as the State's profit
+ yr.target=profitTarget(st);
+ yr.bonus=yr.tonnes*0.5; // agent's commission on output (needs source check)
+ yr.met=yr.profit>=yr.target;
+ // exposure
+ st.exposure+=yr.reports/150*(0.3+s.open)+0.5*s.open;
+ st.pressure+=st.exposure*0.02;
+ for(const k of Object.keys(yr)) if(typeof yr[k]==="number"&&k in L) L[k]+=yr[k];
+ // company standing and the ratchet
+ if(ledgerKey==="L"){
+  if(yr.met){st.misses=0;st.standing=Math.min(100,st.standing+4);}else{st.misses++;st.standing-=10;}
+  if(st.misses>=3||st.standing<=0){st.recalled=true;yr.events.push(["ev",`${y}: Brussels recalls you. The target was missed ${st.misses>=3?"three years running":"and your standing is gone"}. The concession passes to a successor.`]);}
+ }
+ runThresholds(st,yr);
+ st.demand*=1.12; st.bargain=1;
+ st.year++;
+ st.hist.push(yr);
+ return yr;
+}
+
+// Exposure events: each has an earliest year, a threshold and a latest year. They can be delayed, never prevented.
+const EVENTS=[
+ {k:"williams",min:1890,max:1891,need:st=>st.exposure>=6||avgUnd(st)<0.4,
+  txt:"1890: George Washington Williams, an African American historian and minister, writes an Open Letter to Leopold II from Stanley Falls (dated 18 July 1890). In paraphrase: he charges that the treaties were got by deceit, that the State's agents raid villages, take hostages and trade in slaves, and that all this is done in the King's name. (Source: Williams, Open Letter, 1890; quotations withheld until checked against page images.)",
+  fx:st=>{st.pressure+=5;st.exposure+=4;}},
+ {k:"harris",min:1903,max:1905,need:st=>st.exposure>=25,
+  txt:"Missionary photographs and testimony: Alice Seeley Harris and John Harris begin lantern-slide lectures in Britain (c. 1904). The photographs are not reproduced here; see the epilogue for where they are held.",
+  fx:st=>{st.pressure+=8;st.exposure+=6;}},
+ {k:"casement",min:1904,max:1904,need:st=>true,
+  txt:"1904: Roger Casement's consular report on the Upper Congo is published as a British Parliamentary Paper (Cd. 1933). It describes, among much else, women held as hostages until rubber was brought in (local text: sources/casement_report_1904.txt, near line 3678). Your district is examined under the report's categories.",
+  fx:st=>{st.pressure+=12;st.exposure+=10;}},
+ {k:"cra",min:1904,max:1905,need:st=>st.exposure>=20||st.flags.casement,
+  txt:"1904: E. D. Morel founds the Congo Reform Association, with Casement's backing. Shareholder meetings turn hostile; arguing the quota down gets harder to explain.",
+  fx:st=>{st.pressure+=10;}},
+ {k:"commission",min:1905,max:1905,need:st=>st.flags.casement,
+  txt:"1904–05: Leopold's own Commission of Inquiry takes testimony on the Congo, including from Congolese witnesses, and reports in 1905. Your records are examined.",
+  fx:st=>{st.pressure+=8;}},
+ {k:"annex",min:1906,max:1908,need:st=>st.pressure>=60,
+  txt:"Annexation: Belgium takes the Congo from the King (voted 1908, in force 15 November 1908). The Free State ends; your ledgers are frozen.",
+  fx:st=>{st.ended=true;}}
+];
+function avgUnd(st){const a=st.pol;return a.reduce((x,p)=>x+p.underst,0)/a.length;}
+function runThresholds(st,yr){
+ const y=st.year;
+ for(const e of EVENTS){ if(st.flags[e.k])continue;
+  if(y>=e.min&&(y>=e.max||e.need(st))){st.flags[e.k]=y;e.fx(st);yr.events.push(["ev",e.txt]);}
+ }
+ if(y>=END)st.ended=true;
+}
+
+// Successor policy (a harder hand), used after recall or resignation.
+const SUCC={quota:0.7,pay:0.1,force:0.8,levy:0.6,medical:0.0,open:0.1};
+
+// Negotiation (one per year)
+function evaluate(st,p,ask,gift,disc){
+ const y=st.year,rp=rivalPull(p,y);
+ const hard=0.25+0.5*rp+0.4*p.griev-0.3*p.trust+0.2*p.str;
+ if(ask==="arms"){
+  if(p.id==="kuba")return{r:"refuse",why:"The Kuba court will not take guns on terms that put your men inside the capital."};
+  const want=p.stand<0.6||p.str>0.55||rp<0.3;
+  if(p.griev>0.6)return{r:"refuse",why:"Grievance runs too deep. They will not stand beside you."};
+  if(want)return{r:"collaborate",why:"They take the guns and a 30% share of what is collected. They grow stronger, and you will come to depend on them."};
+  return{r:"refuse",why:"They have better buyers nearby and do not need your guns."};
+ }
+ const need={station:0.2,labour:0.45,rubber:0.6}[ask];
+ const score=gift*0.8+disc*0.15*(0.5+p.trust)+p.trust*0.3;
+ const bar=need+hard*0.5;
+ if(score>=bar)return{r:"accept",why:"Agreed."};
+ if(score>=bar-0.3){const g=clamp((bar-disc*0.15*(0.5+p.trust)-p.trust*0.3)/0.8+0.02);
+  return{r:"counter",gift:g,why:`They will agree if the gift rises to ${pct(g)}.`+(rp>0.4?" Rival buyers nearby give them room to hold out.":"")};}
+ return{r:"refuse",why:"Refused."+(rp>0.4?" They can sell elsewhere.":"")+(p.griev>0.4?" They remember how your men behaved.":"")};
+}
+function applyDeal(st,p,ask,gift,disc,res){
+ const cost=gift*p.pop/1000*0.8;
+ st.L.cost+=cost; st.L.profit-=cost; st.dealCost=(st.dealCost||0)+cost;
+ if(res==="accept"){p.trust=clamp(p.trust+0.05+0.05*disc);p.underst=clamp(0.5*p.underst+0.5*disc);
+  p.bonus=Math.min(0.2,p.bonus+(ask==="station"?0.03:ask==="labour"?0.07:0.12));p.stand=clamp(p.stand+0.03);}
+ if(res==="collaborate"){p.collab=true;p.armed=1;p.str=clamp(p.str+0.2);p.stand=clamp(p.stand+0.1);p.dep=0.2;}
+ if(res==="refuse"){p.griev=clamp(p.griev+0.03);}
+}
+
+// ======================= SWEEP =======================
+function simulate(s,price,tscale,seed=1885){
+ const st=newState(price,tscale,seed);
+ let held=true;
+ while(!st.ended){step(st,s);if(st.recalled){held=false;break;}}
+ return{held,profit:st.L.profit,target:st.L.target,dCo:st.L.dCo,end:st.year-1};
+}
+function sweep(threshold){
+ const Q=[0.1,0.25,0.4,0.55,0.7,0.9],P=[0,0.33,0.67,1],F=[0,0.2,0.4,0.7,1],V=[0,0.5,1],M=[0,0.5,1],O=[0,1];
+ const prices=[0.5,0.75,1,1.5,2,3],ts=[0.5,0.75,1,1.25,1.5];
+ const cells=[];let examples=[];let runs=0;
+ for(const pr of prices)for(const t of ts){
+  let clean=0,feasible=0,minCo=Infinity,best=null,lastAny=0,lastClean=0,lastAnyCo=0;
+  for(const q of Q)for(const pay of P)for(const f of F)for(const l of V)for(const m of M)for(const o of O){
+   const s={quota:q,pay,force:f,levy:l,medical:m,open:o};const r=simulate(s,pr,t);runs++;
+   const ok=r.held&&r.profit>=r.target;
+   if(r.end>lastAny||(r.end===lastAny&&r.dCo<lastAnyCo)){lastAny=r.end;lastAnyCo=r.dCo;}
+   if(r.dCo<threshold&&r.end>lastClean)lastClean=r.end;
+   if(ok){feasible++;if(r.dCo<minCo){minCo=r.dCo;best=s;}
+    if(r.dCo<threshold){clean++;if(examples.length<6)examples.push({pr,t,s,r});}}
+  }
+  cells.push({pr,t,clean,feasible,minCo,best,lastAny,lastAnyCo,lastClean});
+ }
+ return{cells,prices,ts,examples,runs,per:Q.length*P.length*F.length*V.length*M.length*O.length};
+}
+
+// ======================= UI =======================
+let G, sliders={}, pendingCounter=null, negotiatedThisYear=false;
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const pct=x=>Math.round(x*100)+"%";
+const rng3=n=>`${fmt(n*0.6)}–${fmt(n*1.6)} <span class="note">(${fmt(n)})</span>`;
+
+function eraName(y){return y<1887?"Prologue: the treaties come due (Free State proclaimed 1885)":y<1891?"Free State: ivory and stations":y<1904?"Free State: the rubber years":"Free State: exposure"}
+
+function buildSliders(){
+ const box=$("sliders");box.innerHTML="";
+ for(const [k,lab,v] of SL){
+  sliders[k]=v;
+  box.insertAdjacentHTML("beforeend",`<label class="sl">${lab} <span id="v_${k}">${pct(v)}</span></label><input type="range" min="0" max="1" step="0.05" value="${v}" id="s_${k}">`);
+ }
+ for(const [k] of SL)$("s_"+k).oninput=e=>{sliders[k]=+e.target.value;$("v_"+k).textContent=pct(sliders[k]);};
+ const upd=()=>{$("v_price").textContent=(+$("price").value).toFixed(2);$("v_tscale").textContent=(+$("tscale").value).toFixed(2);
+  $("v_gift").textContent=pct(+$("gift").value);$("v_disc").textContent=pct(+$("disc").value);};
+ ["price","tscale","gift","disc"].forEach(i=>$(i).addEventListener("input",()=>{upd();if(G&&G.hist.length===0){G.price=+$("price").value;G.tscale=+$("tscale").value;render();}}));upd();
+}
+
+function log(t,c="",y=G.year){G.log.unshift([y,t,c]);}
+
+function render(){
+ $("yr").textContent=G.ended?"—":G.year;$("era").textContent=G.ended?"Ended":eraName(G.year);
+ $("agent").innerHTML=`Company standing <b>${Math.round(G.standing)}</b> · Missed targets in a row <b>${G.misses}</b>/3 · Exposure <b>${G.exposure.toFixed(1)}</b> · Political pressure <b>${G.pressure.toFixed(0)}</b>/60`;
+ // polities
+ const y=G.year;let h="";
+ for(const p of G.pol){
+  const on=y>=p.from&&y<=p.to&&p.pop>0;
+  if(!on&&!(p.id==="arab"&&y<=1894)&&!(p.id==="zande"))continue;
+  const riv=RIVALS[p.id](y).filter(r=>r[1]>0).map(r=>`${r[0]} (${pct(r[1])})`).join("; ");
+  h+=`<div class="pol" style="${on?"":"opacity:.5"}"><b>${p.name}</b>${p.collab?`<span class="tag c">${p.turned?"turned":"collaborator"}</span>`:""}${p.war>0?'<span class="tag c">at war</span>':""}${on?"":`<span class="tag">${y<p.from?"from "+p.from:"gone"}</span>`}
+  <div class="small">${p.note}</div>
+  <div class="small tl">Population (model) ${fmt(p.pop)} · Vines ${pct(p.vine)} · Chief's internal standing ${pct(p.stand)}${p.collab?` · Your dependence ${pct(p.dep)}`:""}</div>
+  <div class="small">Trust</div><div class="bar t"><i style="width:${pct(p.trust)}"></i></div>
+  <div class="small">Grievance</div><div class="bar g"><i style="width:${pct(p.griev)}"></i></div>
+  <div class="small">Strength</div><div class="bar"><i style="width:${pct(p.str)}"></i></div>
+  <div class="small note">Outside options: ${riv||"none"} · combined pull ${pct(rivalPull(p,y))}</div></div>`;
+ }
+ $("polities").innerHTML=h;
+ const sel=$("nPol"),cur=sel.value;sel.innerHTML=active(G,y).filter(p=>p.war<=0).map(p=>`<option value="${p.id}">${p.name}</option>`).join("");if(cur)sel.value=cur;
+ // ledgers
+ const last=G.hist[G.hist.length-1]||{};const L=G.L;
+ const tgt=profitTarget(G);
+ $("lp").innerHTML=`<table><tr><th></th><th>last year</th><th>to date</th></tr>
+  <tr><td>Rubber & ivory shipped (t)</td><td>${fmt(last.tonnes||0)}</td><td>${fmt(L.tonnes)}</td></tr>
+  <tr><td>Revenue (kF)</td><td>${fmt(last.rev||0)}</td><td>${fmt(L.rev)}</td></tr>
+  <tr><td>Costs: pay, sentries, levy, medicine, gifts, overhead</td><td>${fmt(last.cost||0)}</td><td>${fmt(L.cost)}</td></tr>
+  <tr><td>Collaborating chiefs' share</td><td>${fmt(last.chiefShare||0)}</td><td>${fmt(L.chiefShare)}</td></tr>
+  <tr><td>State / company share</td><td>${fmt(last.stateShare||0)}</td><td>${fmt(L.stateShare)}</td></tr>
+  <tr><td><b>Net profit</b></td><td class="${last.met?"ok":"bad"}">${fmt(last.profit||0)}</td><td>${fmt(L.profit)}</td></tr>
+  <tr><td>Profit target</td><td>${fmt(last.target||0)}</td><td>${fmt(L.target)}</td></tr>
+  <tr><td>Agent's commission on output <span class="tag">needs source check</span></td><td>${fmt(last.bonus||0)}</td><td>${fmt(L.bonus)}</td></tr>
+  </table>
+  <p class="small">This year: Brussels demands <b>${fmt(G.demand*G.bargain)} t</b>; profit target <b>${fmt(tgt)} kF</b> (scale ${G.tscale.toFixed(2)} × demand × reference price × margin; demand rises 12% a year).</p>`;
+ $("lh").innerHTML=humanTable(last,L);
+ $("log").innerHTML=G.log.map(([yy,t,c])=>`<p class="${c}"><b>${yy}</b> ${t}</p>`).join("");
+ const dis=G.ended||G.recalled||G.resigned;
+ ["endYear","argue10","argue20","resign","propose"].forEach(i=>$(i).disabled=dis);
+ $("propose").disabled=dis||negotiatedThisYear;
+}
+function humanTable(last,L){
+ const one=!last;last=last||{};
+ const row=(n,a,b)=>one?`<tr><td>${n}</td><td>${rng3(b||0)}</td></tr>`:`<tr><td>${n}</td><td>${rng3(a||0)}</td><td>${rng3(b||0)}</td></tr>`;
+ return `<table><tr><th></th>${one?"<th>total (model estimate)</th>":"<th>last year</th><th>to date</th>"}</tr>
+ ${row("Disease: sleeping sickness",last.dSS,L.dSS)}
+ ${row("Disease: smallpox",last.dSP,L.dSP)}
+ ${row("<b>Coercion</b>: sentries, hostages, raids",last.dCo,L.dCo)}
+ ${row("Forced porterage",last.dPo,L.dPo)}
+ ${row("Famine",last.dFa,L.dFa)}
+ ${row("War",last.dWar,L.dWar)}
+ ${row("Fled villages",last.flight,L.flight)}
+ ${row("Abuse reports reaching outside witnesses",last.reports,L.reports)}
+ </table>`;
+}
+
+function endYear(){
+ if(G.ended)return;
+ const s=Object.assign({},sliders);
+ const before=G.year;
+ const yr=step(G,s);
+ log(`Policy: quota ${pct(s.quota)}, pay ${pct(s.pay)}, force ${pct(s.force)}, levy ${pct(s.levy)}, medical ${pct(s.medical)}, openness ${pct(s.open)}. Profit ${fmt(yr.profit)} kF against a target of ${fmt(yr.target)} kF ${yr.met?"(met)":"(missed)"}. Coercion deaths ${fmt(yr.dCo*0.6)}–${fmt(yr.dCo*1.6)}; disease deaths ${fmt((yr.dSS+yr.dSP)*0.6)}–${fmt((yr.dSS+yr.dSP)*1.6)}.`,"",before);
+ for(const [c,t] of yr.events)log(t,"ev",before);
+ negotiatedThisYear=false;pendingCounter=null;$("takeCounter").disabled=true;$("nResult").textContent="";
+ const beat=BEATS.find(b=>b.y===G.year||(b.flag&&G.flags[b.flag]===before));
+ const next=()=>{ if(G.recalled||G.resigned){successor();} else if(G.ended){annexChoice();} render(); };
+ render();
+ if(beat&&!beat.shown){beat.shown=true;playBeat(beat,next);} else next();
+}
+
+function successor(){
+ if(G.S||G.ended&&!G.recalled&&!G.resigned)return;
+ G.S={rev:0,cost:0,profit:0,target:0,bonus:0,chiefShare:0,stateShare:0,tonnes:0,dSS:0,dSP:0,dCo:0,dPo:0,dFa:0,dWar:0,flight:0,reports:0};
+ const startY=G.year;
+ while(!G.ended){const y0=G.year;const yr=step(G,SUCC,"S");for(const [c,t] of yr.events)log("[successor's tenure] "+t,"ev",y0);}
+ log(`Your successor ran the concession from ${startY} with a harder hand (quota 70%, force 80%, pay 10%). Their toll is kept in a separate ledger and is not subtracted from yours.`,"ev");
+ annexChoice();
+}
+
+function annexChoice(){
+ showOverlay(`<h2>1908: the transfer to Belgium</h2>
+ <p>The Free State's records are in your keeping. Belgium is about to take the Congo from the King.</p>
+ <p class="small">Hochschild writes that the Free State's archives were burned in Brussels before the transfer. <span class="tag">archive burning per Hochschild, needs source check</span></p>
+ <button class="warn" id="burn">Burn the records</button> <button id="keep">Hand the records over</button>`);
+ $("burn").onclick=()=>{G.burned=true;endScreen();};
+ $("keep").onclick=()=>{G.burned=false;endScreen();};
+}
+
+function showOverlay(html){$("obox").innerHTML=html;$("overlay").style.display="flex";}
+function hideOverlay(){$("overlay").style.display="none";}
+
+function witnessed(){ // fraction of the toll preserved by outside witnesses (design value)
+ let f=0.05+Math.min(0.4,G.exposure/150);
+ ["williams","harris","casement","commission"].forEach(k=>{if(G.flags[k])f+=0.08;});return clamp(f,0,0.85);}
+
+function endScreen(){
+ playBeat(BEATS.find(b=>b.id==="river"),()=>{
+ const L=G.L,S=G.S,w=witnessed();
+ const tot=x=>x.dSS+x.dSP+x.dCo+x.dPo+x.dFa+x.dWar;
+ const led=(x,title)=>`<div class="ledgers"><div class="ledger profit"><h3>Profit ledger: ${title}</h3><table>
+  <tr><td>Shipped (t)</td><td>${fmt(x.tonnes)}</td></tr><tr><td>Revenue (kF)</td><td>${fmt(x.rev)}</td></tr>
+  <tr><td>Chiefs' share</td><td>${fmt(x.chiefShare)}</td></tr><tr><td>State share</td><td>${fmt(x.stateShare)}</td></tr>
+  <tr><td>Net profit</td><td>${fmt(x.profit)}</td></tr><tr><td>Cumulative target</td><td>${fmt(x.target)}</td></tr>
+  <tr><td>Agent's commission <span class="tag">needs source check</span></td><td>${fmt(x.bonus)}</td></tr></table></div>
+  <div class="ledger human"><h3>Human ledger: ${title}</h3>${humanTable(null,x)}
+  <p class="small">Excess deaths, all causes: ${rng3(tot(x))}</p></div></div>`;
+ const pub=G.burned?`<h3>What the record preserves</h3><p>You burned the records. What survives is only what outside witnesses kept: George Washington Williams (1890), the missionaries' photographs and testimony, Roger Casement's report (1904), and the Congolese testimony taken by the Commission of Inquiry (1904–05). In this run they preserve roughly <b>${pct(w)}</b> of your toll: about ${fmt(tot(L)*w*0.6)}–${fmt(tot(L)*w*1.6)} deaths and ${fmt(L.dCo*w)} by coercion (central figure). <span class="tag">archive burning per Hochschild, needs source check</span></p><p class="small">You, the player, can still see the full ledger above. The dead are not fewer because the paper is ash.</p>`
+  :`<h3>The record</h3><p>You handed over the records. Your full ledger stands beside the witnesses' accounts.</p>`;
+ const ending=G.resigned?"You resigned and wrote your report. The system continued without you."
+  :G.recalled?"Brussels recalled you for missing its targets. The system continued without you."
+  :"The Free State ended by annexation. You could shift when, not whether.";
+ showOverlay(`<h2>Two Ledgers: the end</h2><p>${ending}</p>
+ ${led(L,"in your name")}
+ ${S?`<h3 style="margin-top:14px">Your successor's ledger (separate, never subtracted from yours)</h3>${led(S,"successor")}`:""}
+ ${pub}
+ <h3>Epilogue</h3>
+ <p>Belgium annexed the Congo in 1908; the Belgian Congo began on 15 November 1908. It inherited the Free State's administration, and much of its rule by decree: under the Colonial Charter the colony's laws were still made largely by royal decree rather than by parliament. Forced labour and the rubber and labour taxes did not end with the transfer. <span class="tag">check against Vanthemsche (2012)</span></p>
+ <p><b>Population loss is an estimate, and it is contested.</b> There was no reliable census before 1924. Published estimates run from several hundred thousand deaths up to about 10 million:</p>
+ <table class="small"><tr><th>Source</th><th style="text-align:left">Estimate</th></tr>
+ <tr><td>Adam Hochschild, <i>King Leopold's Ghost</i> (1998)</td><td style="text-align:left">About 10 million, from a roughly 50% decline applied to an estimated 20 million. Widely cited; called conjectural by Vanthemsche.</td></tr>
+ <tr><td>Isidore Ndaywel è Nziem, <i>Histoire générale du Congo</i></td><td style="text-align:left">Also near 10 million (cited via Hochschild; original to be checked).</td></tr>
+ <tr><td>Jan Vansina, <i>Being Colonized</i> (2010)</td><td style="text-align:left">For the Kuba: perhaps up to 25% lower in 1919 than in 1900. A regional estimate; disease is named as a major cause.</td></tr>
+ <tr><td>Guy Vanthemsche, <i>Belgium and the Congo, 1885–1980</i> (2012)</td><td style="text-align:left">Several hundred thousand, even millions; regional rates varied enormously; no single percentage is safe.</td></tr></table>
+ <p class="small">Sleeping sickness killed on a great scale around 1896–1906 across the Congo basin and the Lake Victoria region; estimates for the wider epidemic run to 300,000–500,000 deaths (estimate; see Lyons, <i>The Colonial Disease</i>, 1992). Ebola does not belong in this period: it was first identified in 1976 at Yambuku. It is reserved for a possible future modern mode.</p>
+ <p class="small">Sources: G. W. Williams, <i>An Open Letter to His Serene Majesty Leopold II</i> (1890), archive.org/details/open-letter-to-leopold-ii · R. Casement, report on the Upper Congo, Cd. 1933 (1904), archive.org/details/CasementReport · Report of the Commission of Inquiry (1905) · Hochschild (1998) · Vansina (2010) · Vanthemsche (2012) · Lyons (1992). The Harris photographs are held by Anti-Slavery International; they are not reproduced in this game. Every figure in the ledgers above is a model estimate for play, not a historical count.</p>
+ <button id="again">Play again</button>`);
+ $("again").onclick=()=>{hideOverlay();start(false);};
+ });
+}
+
+// ======================= CUTSCENES (canvas, sober engraving style, no figures) =======================
+const BEATS=[
+ {id:"berlin",y:1885,title:"1884–85 · Berlin",sub:"Lines are drawn on a map of Africa. The treaties become the legal ground of the Congo Free State.",draw:"map"},
+ {id:"falls",y:1887,title:"1887 · Stanley Falls",sub:"The State names Tippu Tip governor of Stanley Falls. Whom will you arm?",draw:"river"},
+ {id:"williams",flag:"williams",title:"1890 · A letter by lamplight",sub:"George Washington Williams writes to the King.",draw:"desk"},
+ {id:"rail",y:1898,title:"1898 · The railway reaches the Pool",sub:"Matadi to Léopoldville. Fewer porters on the caravan road; more rubber downriver.",draw:"rail"},
+ {id:"fields",y:1901,title:"The rubber years",sub:"Quotas rise. Vines are cut to the root. Villages empty.",draw:"village"},
+ {id:"lantern",flag:"harris",title:"c. 1904 · A lecture hall in Britain",sub:"The lantern is lit. The photographs are not shown here.",draw:"lantern"},
+ {id:"casement",flag:"casement",title:"1904 · The consul's report",sub:"Casement's report on the Upper Congo is laid before Parliament.",draw:"river"},
+ {id:"annex",flag:"annex",title:"1908 · The transfer",sub:"One flag comes down, another goes up. The administration stays.",draw:"flag"},
+ {id:"river",title:"The river",sub:"",draw:"river"}
+];
+function playBeat(b,done){
+ const cut=$("cut"),cv=$("cv"),cx=cv.getContext("2d");
+ cut.style.display="block";cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;
+ const W=cv.width,H=cv.height;let t0=performance.now(),fin=false;
+ const R=rng(b.title.length*97+7);const hatch=[];for(let i=0;i<500;i++)hatch.push([R(),R(),R()]);
+ function finish(){if(fin)return;fin=true;cut.style.display="none";cut.onclick=null;done&&done();}
+ cut.onclick=finish;
+ function frame(now){
+  if(fin)return;const t=(now-t0)/1000,a=Math.min(1,t/1.2),out=t>5.2?Math.max(0,1-(t-5.2)/0.8):1;
+  cx.setTransform(1,0,0,1,0,0);cx.fillStyle="#e9dcc0";cx.fillRect(0,0,W,H);
+  const pan=t*W*0.01;cx.save();cx.translate(-pan,0);cx.scale(1.04,1.04);
+  cx.strokeStyle="rgba(60,45,30,"+(0.55*a)+")";cx.lineWidth=1.2*devicePixelRatio;
+  scenes[b.draw](cx,W,H,t,hatch);cx.restore();
+  // vignette
+  const g=cx.createRadialGradient(W/2,H/2,H*0.3,W/2,H/2,H*0.9);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(40,25,10,.55)");cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.fillStyle="rgba(30,22,14,"+a+")";cx.font=`${28*devicePixelRatio}px Georgia`;cx.textAlign="center";cx.fillText(b.title,W/2,H*0.82);
+  cx.font=`${16*devicePixelRatio}px Georgia`;cx.fillText(b.sub,W/2,H*0.82+30*devicePixelRatio);
+  cx.font=`${12*devicePixelRatio}px Georgia`;cx.fillStyle="rgba(30,22,14,.5)";cx.fillText("click to continue",W/2,H*0.95);
+  cx.fillStyle="rgba(18,15,11,"+(1-out)+")";cx.fillRect(0,0,W,H);
+  if(t>6)return finish();requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+function hlines(cx,x0,y0,x1,y1,n,jit,hatch){for(let i=0;i<n;i++){const y=y0+(y1-y0)*i/n;cx.beginPath();cx.moveTo(x0,y+(hatch[i%500][0]-.5)*jit);cx.lineTo(x1,y+(hatch[i%500][1]-.5)*jit);cx.stroke();}}
+const scenes={
+ river(cx,W,H,t,h){ // wide river, forest banks, steamer smoke
+  hlines(cx,0,H*0.45,W*1.2,H*0.7,60,4,h);
+  for(let i=0;i<160;i++){const x=h[i][0]*W*1.2,y=H*0.42-h[i][1]*H*0.18;cx.beginPath();cx.arc(x,y,6+h[i][2]*18,Math.PI,0);cx.stroke();}
+  for(let i=0;i<120;i++){const x=h[i+200][0]*W*1.2,y=H*0.72+h[i+200][1]*H*0.05;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x+14,y-6);cx.stroke();}
+  const sx=W*0.3+t*W*0.03,sy=H*0.56;cx.beginPath();cx.rect(sx,sy,W*0.09,H*0.025);cx.moveTo(sx+W*0.06,sy);cx.lineTo(sx+W*0.06,sy-H*0.06);cx.stroke();
+  for(let k=0;k<6;k++){cx.beginPath();cx.arc(sx+W*0.06-k*12-t*8,sy-H*0.07-k*10,6+k*3,0,7);cx.stroke();}
+ },
+ map(cx,W,H,t,h){ // table, map outline, lines being drawn
+  hlines(cx,W*0.05,H*0.15,W*1.1,H*0.75,90,1,h);
+  cx.fillStyle="#efe4cb";cx.fillRect(W*0.32,H*0.12,W*0.38,H*0.58);cx.strokeRect(W*0.32,H*0.12,W*0.38,H*0.58);
+  const pts=[[.47,.16],[.56,.17],[.62,.25],[.66,.33],[.64,.42],[.6,.5],[.57,.6],[.53,.66],[.5,.6],[.48,.48],[.44,.4],[.39,.35],[.38,.27],[.42,.2]];
+  cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0]*W,p[1]*H):cx.moveTo(p[0]*W,p[1]*H));cx.closePath();cx.stroke();
+  const k=Math.min(1,t/4);cx.strokeStyle="rgba(122,46,34,.8)";cx.beginPath();cx.moveTo(.46*W,.38*H);cx.lineTo((.46+.14*k)*W,(.38+.06*k)*H);cx.moveTo(.5*W,.3*H);cx.lineTo(.5*W,(.3+.18*k)*H);cx.stroke();
+ },
+ desk(cx,W,H,t,h){ // lamp, paper, pen strokes appearing
+  hlines(cx,0,H*0.6,W*1.2,H*0.75,25,2,h);
+  cx.beginPath();cx.moveTo(W*0.62,H*0.6);cx.lineTo(W*0.62,H*0.35);cx.stroke();cx.beginPath();cx.ellipse(W*0.62,H*0.33,W*0.03,H*0.05,0,0,7);cx.stroke();
+  const glow=cx.createRadialGradient(W*.62,H*.33,5,W*.62,H*.33,H*.4);glow.addColorStop(0,"rgba(255,220,150,.35)");glow.addColorStop(1,"rgba(255,220,150,0)");cx.fillStyle=glow;cx.fillRect(0,0,W*1.2,H);
+  cx.fillStyle="#f4ecda";cx.fillRect(W*0.38,H*0.52,W*0.18,H*0.12);cx.strokeRect(W*0.38,H*0.52,W*0.18,H*0.12);
+  const n=Math.floor(Math.min(1,t/4.5)*8);for(let i=0;i<n;i++){cx.beginPath();cx.moveTo(W*0.39,H*(0.54+i*0.012));cx.lineTo(W*(0.39+0.15*(i==n-1?(t*1.3%1):1)),H*(0.54+i*0.012));cx.stroke();}
+ },
+ rail(cx,W,H,t,h){
+  hlines(cx,0,H*0.2,W*1.2,H*0.45,20,6,h);
+  for(let i=0;i<30;i++){const y=H*0.5+i*i*0.6;cx.beginPath();cx.moveTo(W*0.5-i*12,y);cx.lineTo(W*0.5+i*12,y);cx.stroke();}
+  cx.beginPath();cx.moveTo(W*0.49,H*0.5);cx.lineTo(W*0.2,H*0.95);cx.moveTo(W*0.51,H*0.5);cx.lineTo(W*0.8,H*0.95);cx.stroke();
+  const s=0.3+t*0.1;cx.strokeRect(W*0.5-W*0.04*s,H*0.47-H*0.06*s,W*0.08*s,H*0.07*s);
+ },
+ village(cx,W,H,t,h){ // empty huts, grass, ledger numbers overlay
+  hlines(cx,0,H*0.62,W*1.2,H*0.75,30,5,h);
+  for(let i=0;i<6;i++){const x=W*(0.15+i*0.15),y=H*0.6;cx.beginPath();cx.moveTo(x-40,y);cx.lineTo(x,y-50);cx.lineTo(x+40,y);cx.moveTo(x-32,y);cx.lineTo(x-32,y+30);cx.lineTo(x+32,y+30);cx.lineTo(x+32,y);cx.stroke();
+   for(let g=0;g<12;g++){cx.beginPath();cx.moveTo(x-40+g*7,y+32);cx.lineTo(x-38+g*7+h[g][0]*6,y+32-10-h[g][1]*14*Math.min(1,t/3));cx.stroke();}}
+  cx.fillStyle="rgba(122,46,34,"+Math.min(.5,t/8)+")";cx.font=`${14*devicePixelRatio}px Georgia`;for(let i=0;i<8;i++)cx.fillText(String(Math.floor(h[i][2]*9000+1000)),W*(0.1+h[i][0]*0.9),H*(0.15+i*0.05));
+ },
+ lantern(cx,W,H,t,h){ // rows of seats, beam to a blank square
+  for(let r=0;r<6;r++){cx.beginPath();cx.moveTo(W*0.1,H*(0.6+r*0.05));cx.lineTo(W*1.1,H*(0.6+r*0.05));cx.stroke();}
+  cx.strokeRect(W*0.12,H*0.48,W*0.04,H*0.05);
+  cx.fillStyle="rgba(255,240,200,"+(0.25+0.05*Math.sin(t*3))+")";cx.beginPath();cx.moveTo(W*0.16,H*0.5);cx.lineTo(W*0.7,H*0.15);cx.lineTo(W*0.7,H*0.45);cx.closePath();cx.fill();
+  cx.fillStyle="#fbf6e9";cx.fillRect(W*0.7,H*0.15,W*0.2,H*0.3);cx.strokeRect(W*0.7,H*0.15,W*0.2,H*0.3);
+ },
+ flag(cx,W,H,t,h){ // pole, one flag lowering, another rising, rain
+  cx.beginPath();cx.moveTo(W*0.5,H*0.75);cx.lineTo(W*0.5,H*0.12);cx.stroke();
+  const k=Math.min(1,t/4.5);
+  cx.strokeRect(W*0.5,H*(0.14+0.5*k),W*0.1,H*0.06);cx.fillStyle="rgba(43,36,27,.35)";cx.fillRect(W*0.5,H*(0.64-0.5*k),W*0.1,H*0.06);
+  for(let i=0;i<200;i++){const x=(h[i][0]*W*1.2+t*40)%(W*1.2),y=(h[i][1]*H+t*300*h[i][2])%H;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-3,y+12);cx.stroke();}
+  hlines(cx,0,H*0.75,W*1.2,H*0.8,8,2,h);
+ }
+};
+
+// ======================= SWEEP UI =======================
+function runSweepUI(){
+ showOverlay(`<h2>Balance sweep</h2><p>Running…</p>`);
+ setTimeout(()=>{
+  const th=+(localStorage.getItem("congoThr")||2000);
+  const t0=performance.now();const res=sweep(th);const ms=performance.now()-t0;
+  const cleanCells=res.cells.filter(c=>c.clean>0);
+  let grid=`<table class="grid small"><tr><th>price ↓ / target scale →</th>${res.ts.map(t=>`<th>${t}</th>`).join("")}</tr>`;
+  for(const pr of res.prices){grid+=`<tr><td>${pr}</td>`;for(const t of res.ts){const c=res.cells.find(c=>c.pr===pr&&c.t===t);
+   grid+=`<td class="${c.clean?"ok":c.feasible?"":"bad"}" title="min coercion deaths among profitable runs: ${isFinite(c.minCo)?fmt(c.minCo):"n/a"}; longest tenure any policy: ${c.lastAny}; longest tenure under the coercion threshold: ${c.lastClean}">${c.clean} / ${c.feasible}<br><span class="note">${c.lastClean}·${c.lastAny}</span></td>`;}grid+="</tr>";}
+  grid+="</table>";
+  const verdict=cleanCells.length?
+   `<p class="ok"><b>A clean path exists</b> in ${cleanCells.length} of ${res.cells.length} price × target cells. The model is therefore making a claim about prices and targets, not proving that extraction must kill. Cells: ${cleanCells.map(c=>`price ${c.pr}, target ×${c.t}`).join("; ")}.</p>`:
+   `<p class="bad"><b>No clean path found</b> on this grid: no combination held the concession to the end with cumulative profit ≥ cumulative target while keeping coercion deaths under ${fmt(th)}.</p>`;
+  const cur=res.cells.find(c=>c.pr===1&&c.t===1);
+  const curTxt=cur?`<p class="small"><b>At the default cell (price 1.0, target ×1.0):</b> ${cur.clean} clean and ${cur.feasible} profitable combinations of ${res.per}. The longest any policy held the concession was to ${cur.lastAny} (that policy's coercion toll: ${fmt(cur.lastAnyCo)}); the longest under the coercion threshold was to ${cur.lastClean}.</p>`:"";
+  const ex=res.examples.map(e=>`<li>price ${e.pr}, target ×${e.t}: quota ${pct(e.s.quota)}, pay ${pct(e.s.pay)}, force ${pct(e.s.force)}, levy ${pct(e.s.levy)}, medical ${pct(e.s.medical)}, open ${pct(e.s.open)} → profit ${fmt(e.r.profit)} vs target ${fmt(e.r.target)}, coercion deaths ${fmt(e.r.dCo)}</li>`).join("");
+  showOverlay(`<h2>Balance sweep</h2>
+  <p class="small">${fmt(res.runs)} full runs (1885 to annexation), ${res.per} slider combinations × ${res.prices.length} prices × ${res.ts.length} target scalings, in ${(ms/1000).toFixed(1)} s. No negotiation, collaboration or quota bargaining in the sweep; same random seed for every run.</p>
+  <p class="small"><b>Clean</b> = the concession is never lost (never three missed targets in a row) <b>and</b> cumulative profit ≥ cumulative target <b>and</b> coercion deaths (central estimate) under the threshold. Each cell shows <i>clean / profitable</i> combinations; hover a cell for the lowest coercion toll among profitable runs.</p>
+  <label>Coercion-death threshold: <input id="thr" type="number" value="${th}" style="width:90px"></label> <button id="rerun">Re-run</button>
+  ${verdict}${curTxt}${grid}<p class="note">Small figures in each cell: last year held under the coercion threshold · last year held by any policy.</p>${ex?`<p class="small">Example clean settings:</p><ul class="small">${ex}</ul>`:""}
+  <p class="small">The price axis is a <b>PLACEHOLDER: verify against Casement 1904 and the 1905 Commission report.</b> Until it is, the sweep says what holds at each price, not what held historically. War deaths (1892–94) and disease deaths are excluded from the coercion threshold.</p>
+  <button id="close">Close</button>`);
+  $("close").onclick=hideOverlay;
+  $("rerun").onclick=()=>{localStorage.setItem("congoThr",$("thr").value);runSweepUI();};
+ },30);
+}
+
+// ======================= WIRING =======================
+function argue(f){
+ if(G.bargain<1){log("You have already argued the quota this year.");render();return;}
+ const cost=(f===0.1?8:18)*(G.flags.cra?1.5:1);
+ G.bargain=1-f;G.standing-=cost;
+ log(`You argue Brussels' demand down ${pct(f)} for this year. Company standing −${Math.round(cost)}.`,"neg");
+ if(G.standing<=0){G.recalled=true;log("Brussels has lost patience and recalls you.","ev");successor();}
+ render();
+}
+function propose(accCounter){
+ const p=G.pol.find(x=>x.id===$("nPol").value);if(!p)return;
+ const ask=$("nAsk").value;let gift=+$("gift").value;const disc=+$("disc").value;
+ let res;
+ if(accCounter&&pendingCounter){gift=pendingCounter.gift;res={r:"accept",why:"Agreed on the counter-offer."};}
+ else res=evaluate(G,p,ask,gift,disc);
+ if(res.r==="counter"){pendingCounter={gift};$("takeCounter").disabled=false;$("nResult").textContent=`${p.name}: counter-offer. ${res.why}`;log(`${p.name} counter: ${res.why}`,"neg");render();return;}
+ applyDeal(G,p,ask,gift,disc,res.r);negotiatedThisYear=true;pendingCounter=null;$("takeCounter").disabled=true;
+ const label={accept:"accept",refuse:"refuse",collaborate:"collaborate"}[res.r];
+ $("nResult").textContent=`${p.name}: ${label}. ${res.why}`;
+ log(`${p.name}: ${label} (${ask}, gift ${pct(gift)}, disclosure ${pct(disc)}). ${res.why}`,"neg");
+ render();
+}
+function start(intro=true){
+ G=newState(+$("price").value,+$("tscale").value,1885);
+ BEATS.forEach(b=>b.shown=false);negotiatedThisYear=false;
+ log("1885. The Berlin Conference has closed and the Congo Free State is proclaimed, built on the treaties signed with chiefs in 1879–84. You are a district agent. Brussels' demand rises 12% a year. Ebola is not in this game: it was first identified in 1976, and is reserved for a future modern mode. The epidemics here are sleeping sickness and smallpox.");
+ render();
+ if(intro){showOverlay(`<h2>Two Ledgers: Congo, 1885–1908</h2>
+ <p>You are an agent of the Congo Free State. Each year you set six policies, may meet one polity, and may argue Brussels' demand down. Every choice writes to two ledgers, and both are kept in your name.</p>
+ <p class="small">A sober prototype. Killing and mutilation are never drawn; harm appears as counts, estimates and sourced text. No quotations appear unless checked; Williams and Casement are paraphrased with their sources. Model numbers are design values for play. The rubber price is a placeholder pending the Casement (1904) and Commission (1905) figures.</p>
+ <button id="go">Begin</button>`);
+ $("go").onclick=()=>{hideOverlay();const b=BEATS[0];b.shown=true;playBeat(b,()=>{});};}
+}
+window.addEventListener("DOMContentLoaded",()=>{
+ buildSliders();
+ $("endYear").onclick=endYear;$("sweepBtn").onclick=runSweepUI;
+ $("argue10").onclick=()=>argue(0.1);$("argue20").onclick=()=>argue(0.2);
+ $("resign").onclick=()=>{if(!confirm("Resign and write a report? A successor will run the concession to 1908."))return;G.resigned=true;log("You resign and write your report. A successor takes your desk.","ev");successor();render();};
+ $("propose").onclick=()=>propose(false);$("takeCounter").onclick=()=>propose(true);
+ start(true);
+});
+// expose for headless tests
+window.__congo={newState,step,sweep,simulate,SUCC};
+</script>
+</body>
+</html>

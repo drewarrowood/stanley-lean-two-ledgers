@@ -1,0 +1,6 @@
+name = "TwoLedgers"
+version = "0.1.0"
+defaultTargets = ["TwoLedgers"]
+
+[[lean_lib]]
+name = "TwoLedgers"

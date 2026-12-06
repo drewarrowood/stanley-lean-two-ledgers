@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Ledgers: the price is an input</title>
+<style>
+  body{margin:0;background:#efe6d2;color:#2b241b;font:18px/1.5 Georgia,serif}
+  main{max-width:40rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+  h1{font-weight:normal;font-size:1.8rem;letter-spacing:.02em}
+  h2{font-weight:normal;font-size:1.15rem;margin-top:2rem}
+  code{font-family:ui-monospace,monospace;font-size:.9em}
+  .note{font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Two Ledgers: the price is an input</h1>
+  <p>Every force-free policy on the game’s sweep grid is recalled before 1908 at the placeholder rubber price 1.0, while at the higher grid price 1.5 a force-free policy survives to 1908.</p>
+  <p>The certificate checks the steps from the model and its numbers; it does not check that the model matches the game’s JavaScript exactly beyond what <code>MODEL.md</code> states, that the game matches history, or that the placeholder rubber price is true — the price has not been checked against Casement 1904 or the 1905 Commission.</p>
+  <h2>The two statements</h2>
+  <p><code>no_clean_path_at_placeholder</code>. Price index 1.0, the default of the price slider. All 432 force-free policies on the sweep grid are recalled on or before the 1908 turn.</p>
+  <p><code>clean_path_exists_at_higher_price</code>. Price index 1.5, the next price on the sweep. Quota 0.40, pay 0.67, levy 0, medical 0, openness 0 is still in post after 1908.</p>
+  <p class="note">Both are proved in Lean 4 by evaluating an integer model of the game’s yearly quota, revenue, and recall rule. Recall means three missed Brussels targets in a row, or company standing at or below zero. The coefficients are design values from the game, not historical figures.</p>
+  <h2>Where the argument stops</h2>
+  <p class="note">The model is a simplification: no smallpox draw, no negotiation, target scale fixed at 1, and the sweep’s grid rather than every slider position. <code>MODEL.md</code> lists each departure and the line of <code>index.html</code> each coefficient comes from. Nothing here says the placeholder price is the Antwerp price of 1885–1908.</p>
+  <p class="note">Written for the Henry Morton Stanley working likeness in Drew Arrowood’s house of likenesses.</p>
+</main>
+</body>
+</html>
